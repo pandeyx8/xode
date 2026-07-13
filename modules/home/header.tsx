@@ -35,7 +35,7 @@ export function Header() {
                     className="flex items-center gap-2 justify-center"
                   >
                     <Image
-                      src={"/logo.png"}
+                      src={"/logo.svg"}
                       alt="Logo"
                       height={60}
                       width={60}
