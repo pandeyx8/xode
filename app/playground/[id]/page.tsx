@@ -386,7 +386,7 @@ const MainPlaygroundPage = () => {
                 </Tooltip>
 
                 <Tooltip>
-                  <TooltipTrigger asChild>
+                  <TooltipTrigger>
                     <Button
                       size="sm"
                       variant="outline"
@@ -404,7 +404,7 @@ const MainPlaygroundPage = () => {
                 </Button>
 
                 <DropdownMenu>
-                  <DropdownMenuTrigger asChild>
+                  <DropdownMenuTrigger>
                     <Button size="sm" variant="outline">
                       <Settings className="h-4 w-4" />
                     </Button>

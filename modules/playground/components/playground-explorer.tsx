@@ -22,7 +22,6 @@ import {
   Sidebar,
   SidebarContent,
   SidebarGroup,
-  SidebarGroupAction,
   SidebarGroupContent,
   SidebarGroupLabel,
   SidebarMenu,
@@ -137,16 +136,18 @@ export function TemplateFileTree({
         <SidebarGroup>
           <SidebarGroupLabel>{title}</SidebarGroupLabel>
           <DropdownMenu>
-            <DropdownMenuTrigger>
-              <SidebarGroupAction>
-                <Plus className="h-4 w-4" />
-              </SidebarGroupAction>
+            <DropdownMenuTrigger
+              className="absolute top-3.5 right-3 flex aspect-square w-5 items-center justify-center rounded-md hover:bg-accent"
+            >
+              <Plus className="h-4 w-4" />
             </DropdownMenuTrigger>
+
             <DropdownMenuContent align="end">
               <DropdownMenuItem onClick={handleAddRootFile}>
                 <FilePlus className="h-4 w-4 mr-2" />
                 New File
               </DropdownMenuItem>
+
               <DropdownMenuItem onClick={handleAddRootFolder}>
                 <FolderPlus className="h-4 w-4 mr-2" />
                 New Folder
@@ -295,21 +296,20 @@ function TemplateNode({
           </SidebarMenuButton>
 
           <DropdownMenu>
-            <DropdownMenuTrigger >
-              <Button
-                variant="ghost"
-                size="icon"
-                className="h-6 w-6 opacity-0 group-hover:opacity-100 transition-opacity"
-              >
-                <MoreHorizontal className="h-3 w-3" />
-              </Button>
+            <DropdownMenuTrigger
+              className="h-6 w-6 opacity-0 group-hover:opacity-100 transition-opacity inline-flex items-center justify-center rounded-md hover:bg-accent"
+            >
+              <MoreHorizontal className="h-3 w-3" />
             </DropdownMenuTrigger>
+
             <DropdownMenuContent align="end">
               <DropdownMenuItem onClick={handleRename}>
                 <Edit3 className="h-4 w-4 mr-2" />
                 Rename
               </DropdownMenuItem>
+
               <DropdownMenuSeparator />
+
               <DropdownMenuItem
                 onClick={handleDelete}
                 className="text-destructive"
@@ -403,24 +403,24 @@ function TemplateNode({
           className="group/collapsible [&[data-state=open]>div>button>svg:first-child]:rotate-90"
         >
           <div className="flex items-center group">
-            <CollapsibleTrigger className="flex-1">
-              <SidebarMenuButton className="flex-1">
-                <ChevronRight className="transition-transform" />
-                <Folder className="h-4 w-4 mr-2 shrink-0" />
-                <span>{folderName}</span>
-                
-              </SidebarMenuButton>
+            <CollapsibleTrigger
+              render={<SidebarMenuButton className="flex-1" />}
+            >
+              <ChevronRight className="transition-transform" />
+              <Folder className="h-4 w-4 mr-2 shrink-0" />
+              <span>{folderName}</span>
             </CollapsibleTrigger>
 
             <DropdownMenu>
-              <DropdownMenuTrigger >
-                <Button
+              <DropdownMenuTrigger 
+                render = {<Button
                   variant="ghost"
                   size="icon"
                   className="h-6 w-6 opacity-0 group-hover:opacity-100 transition-opacity"
-                >
-                  <MoreHorizontal className="h-3 w-3" />
-                </Button>
+                />}
+              >
+                <MoreHorizontal className="h-3 w-3" />
+                
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
                 <DropdownMenuItem onClick={handleAddFile}>
