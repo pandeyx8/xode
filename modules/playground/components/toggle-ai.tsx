@@ -122,7 +122,7 @@ const ToggleAI: React.FC<ToggleAIProps> = ({
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-72">
-          <DropdownMenuLabel className="flex items-center justify-between py-2">
+          <div className="flex items-center justify-between py-2">
             <div className="flex items-center gap-2">
               <Bot className="h-4 w-4 text-muted-foreground" />
               <span className="text-sm font-medium">AI Assistant</span>
@@ -138,7 +138,7 @@ const ToggleAI: React.FC<ToggleAIProps> = ({
             >
               {isEnabled ? "Active" : "Inactive"}
             </Badge>
-          </DropdownMenuLabel>
+          </div>
           
           {suggestionLoading && activeFeature && (
             <div className="px-3 pb-3">
@@ -158,7 +158,9 @@ const ToggleAI: React.FC<ToggleAIProps> = ({
           <DropdownMenuSeparator />
           
           <DropdownMenuItem 
-            onClick={() => onToggle(!isEnabled)}
+            onClick={() =>
+              {console.log("clicked toggle");
+            onToggle(!isEnabled)}}
             className="py-2.5 cursor-pointer"
           >
             <div className="flex items-center justify-between w-full">
