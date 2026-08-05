@@ -82,9 +82,10 @@ const MainPlaygroundPage = () => {
     isLoading: containerLoading,
     error: containerError,
     instance,
-    writeFileSync
-    // @ts-ignore
-  } = useWebContainer({ templateData })
+    writeFileSync,
+    destroy,
+    restart,
+  } = useWebContainer()
 
   const lastSyncedContent = useRef<Map<string, string>>(new Map());
 
@@ -93,9 +94,13 @@ const MainPlaygroundPage = () => {
   }, [id, setPlaygroundId]);
 
   useEffect(() => {
-    if (templateData && !openFiles.length) {
-      setTemplateData(templateData);
+    const currentTemplateData = templateData;
+
+    if (!currentTemplateData || openFiles.length) {
+      return;
     }
+
+    setTemplateData(currentTemplateData);
   }, [templateData, setTemplateData, openFiles.length]);
 
   // Create wrapper functions that pass saveTemplateData
@@ -528,6 +533,8 @@ const MainPlaygroundPage = () => {
                             templateData={templateData}
                             instance={instance}
                             writeFileSync={writeFileSync}
+                            onStop={destroy}
+                            onRestart={restart}
                             isLoading={containerLoading}
                             error={containerError}
                             serverUrl={serverUrl!}

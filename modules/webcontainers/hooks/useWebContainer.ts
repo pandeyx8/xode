@@ -1,10 +1,5 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { WebContainer } from "@webcontainer/api";
-import { TemplateFolder } from "@/modules/playground/lib/path-to-json";
-
-interface UseWebContainerProps {
-  templateData: TemplateFolder;
-}
 
 interface UseWebContaierReturn {
   serverUrl: string | null;
@@ -12,50 +7,62 @@ interface UseWebContaierReturn {
   error: string | null;
   instance: WebContainer | null;
   writeFileSync: (path: string, content: string) => Promise<void>;
-  destory: () => void;
+  destroy: () => void;
+  restart: () => Promise<void>;
 }
 
-export const useWebContainer = ({
-  templateData,
-}: UseWebContainerProps): UseWebContaierReturn => {
+export const useWebContainer = (): UseWebContaierReturn => {
   const [serverUrl, setServerUrl] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
   const [instance, setInstance] = useState<WebContainer | null>(null);
+  const instanceRef = useRef<WebContainer | null>(null);
+  const bootIdRef = useRef(0);
+  const mountedRef = useRef(true);
 
-  useEffect(() => {
-    let mounted = true;
+  const bootWebContainer = useCallback(async () => {
+    const bootId = ++bootIdRef.current;
 
-    async function initializeWebContainer() {
-      try {
-        const webcontainerInstance = await WebContainer.boot();
+    try {
+      setIsLoading(true);
+      setError(null);
 
-        if (!mounted) return;
+      const webcontainerInstance = await WebContainer.boot();
 
-        setInstance(webcontainerInstance);
+      if (!mountedRef.current || bootId !== bootIdRef.current) {
+        webcontainerInstance.teardown();
+        return;
+      }
+
+      instanceRef.current = webcontainerInstance;
+      setInstance(webcontainerInstance);
+      setIsLoading(false);
+    } catch (error) {
+      console.error("Failed to initialize WebContainer:", error);
+      if (mountedRef.current && bootId === bootIdRef.current) {
+        setError(
+          error instanceof Error
+            ? error.message
+            : "Failed to initialize WebContainer"
+        );
         setIsLoading(false);
-      } catch (error) {
-        console.error("Failed to initialize WebContainer:", error);
-        if (mounted) {
-          setError(
-            error instanceof Error
-              ? error.message
-              : "Failed to initialize WebContainer"
-          );
-          setIsLoading(false);
-        }
       }
     }
+  }, []);
 
-    initializeWebContainer();
+  useEffect(() => {
+    mountedRef.current = true;
+    void bootWebContainer();
 
     return () => {
-      mounted = false;
-      if (instance) {
-        instance.teardown();
+      mountedRef.current = false;
+      bootIdRef.current += 1;
+      if (instanceRef.current) {
+        instanceRef.current.teardown();
+        instanceRef.current = null;
       }
     };
-  }, []);
+  }, [bootWebContainer]);
 
   const writeFileSync = useCallback(
     async (path: string, content: string): Promise<void> => {
@@ -82,13 +89,32 @@ export const useWebContainer = ({
     [instance]
   );
 
-  const destory = useCallback(() => {
-    if (instance) {
-      instance.teardown()
-      setInstance(null);
-      setServerUrl(null)
-    }
-  }, [instance])
+  const destroy = useCallback(() => {
+    bootIdRef.current += 1;
 
-  return { serverUrl, isLoading, error, instance, writeFileSync, destory }
+    if (instanceRef.current) {
+      instanceRef.current.teardown();
+      instanceRef.current = null;
+    }
+
+    setInstance(null);
+    setServerUrl(null);
+    setError(null);
+    setIsLoading(false);
+  }, []);
+
+  const restart = useCallback(async () => {
+    if (instanceRef.current) {
+      instanceRef.current.teardown();
+      instanceRef.current = null;
+    }
+
+    setInstance(null);
+    setServerUrl(null);
+    setError(null);
+
+    await bootWebContainer();
+  }, [bootWebContainer]);
+
+  return { serverUrl, isLoading, error, instance, writeFileSync, destroy, restart };
 };

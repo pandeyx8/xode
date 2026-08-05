@@ -1,10 +1,7 @@
 "use client";
 
 import React, { useEffect, useRef, useState, useCallback, forwardRef, useImperativeHandle } from "react";
-import { Terminal } from "xterm";
-import { FitAddon } from "@xterm/addon-fit";
-import { WebLinksAddon } from "@xterm/addon-web-links";
-import { SearchAddon } from "@xterm/addon-search";
+import type { Terminal as XTermTerminal } from "@xterm/xterm";
 import "xterm/css/xterm.css";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -33,9 +30,9 @@ TerminalComponent = forwardRef<TerminalRef, TerminalProps>(({
   webContainerInstance
 }, ref) => {
   const terminalRef = useRef<HTMLDivElement>(null);
-  const term = useRef<Terminal | null>(null);
-  const fitAddon = useRef<FitAddon | null>(null);
-  const searchAddon = useRef<SearchAddon | null>(null);
+  const term = useRef<XTermTerminal | null>(null);
+  const fitAddon = useRef<any>(null);
+  const searchAddon = useRef<any>(null);
   const [isConnected, setIsConnected] = useState(false);
   const [searchTerm, setSearchTerm] = useState("");
   const [showSearch, setShowSearch] = useState(false);
@@ -272,7 +269,16 @@ TerminalComponent = forwardRef<TerminalRef, TerminalProps>(({
     }
   }, [executeCommand, writePrompt]);
 
-  const initializeTerminal = useCallback(() => {
+  const initializeTerminal = useCallback(async () => {
+    if (!terminalRef.current || term.current) return;
+
+    const [{ Terminal }, { FitAddon }, { WebLinksAddon }, { SearchAddon }] = await Promise.all([
+      import("@xterm/xterm"),
+      import("@xterm/addon-fit"),
+      import("@xterm/addon-web-links"),
+      import("@xterm/addon-search"),
+    ]);
+
     if (!terminalRef.current || term.current) return;
 
     const terminal = new Terminal({
@@ -384,7 +390,7 @@ TerminalComponent = forwardRef<TerminalRef, TerminalProps>(({
   }, []);
 
   useEffect(() => {
-    initializeTerminal();
+    void initializeTerminal();
 
     // Handle resize
     const resizeObserver = new ResizeObserver(() => {
@@ -415,8 +421,15 @@ TerminalComponent = forwardRef<TerminalRef, TerminalProps>(({
   }, [initializeTerminal]);
 
   useEffect(() => {
-    if (webContainerInstance && term.current && !isConnected) {
-      connectToWebContainer();
+    if (!webContainerInstance) {
+      setIsConnected(false);
+      return;
+    }
+
+    setIsConnected(false);
+
+    if (term.current) {
+      void connectToWebContainer();
     }
   }, [webContainerInstance, connectToWebContainer, isConnected]);
 

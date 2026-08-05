@@ -4,18 +4,21 @@ import React, { useEffect, useState, useRef } from "react";
 import { transformToWebContainerFormat } from "../hooks/transformer";
 import { CheckCircle, Loader2, XCircle } from "lucide-react";
 import { Progress } from "@/components/ui/progress";
+import { Button } from "@/components/ui/button";
 
 import { WebContainer } from "@webcontainer/api";
 import { TemplateFolder } from "@/modules/playground/lib/path-to-json";
 import TerminalComponent from "./terminal";
 
 interface WebContainerPreviewProps {
-  templateData: TemplateFolder;
+  templateData: TemplateFolder | null;
   serverUrl: string;
   isLoading: boolean;
   error: string | null;
   instance: WebContainer | null;
   writeFileSync: (path: string, content: string) => Promise<void>;
+  onStop: () => void;
+  onRestart: () => Promise<void>;
   forceResetup?: boolean; // Optional prop to force re-setup
 }
 const WebContainerPreview = ({
@@ -25,9 +28,13 @@ const WebContainerPreview = ({
   isLoading,
   serverUrl,
   writeFileSync,
+  onStop,
+  onRestart,
   forceResetup = false,
 }: WebContainerPreviewProps) => {
   const [previewUrl, setPreviewUrl] = useState<string>("");
+  const [showTerminal, setShowTerminal] = useState(true);
+  const [isStopped, setIsStopped] = useState(false);
   const [loadingState, setLoadingState] = useState({
     transforming: false,
     mounting: false,
@@ -43,26 +50,53 @@ const WebContainerPreview = ({
 
 const terminalRef = useRef<any>(null);
 
+  const resetSetupState = () => {
+    setIsSetupComplete(false);
+    setIsSetupInProgress(false);
+    setPreviewUrl("");
+    setCurrentStep(0);
+    setLoadingState({
+      transforming: false,
+      mounting: false,
+      installing: false,
+      starting: false,
+      ready: false,
+    });
+  };
+
+  const handleStopContainer = () => {
+    onStop();
+    setIsStopped(true);
+    setShowTerminal(true);
+    resetSetupState();
+    setSetupError(null);
+  };
+
+  const handleRestartContainer = async () => {
+    setIsStopped(false);
+    setSetupError(null);
+    setShowTerminal(true);
+    resetSetupState();
+    await onRestart();
+  };
+
   // Reset setup state when forceResetup changes
   useEffect(() => {
     if (forceResetup) {
-      setIsSetupComplete(false);
-      setIsSetupInProgress(false);
-      setPreviewUrl("");
-      setCurrentStep(0);
-      setLoadingState({
-        transforming: false,
-        mounting: false,
-        installing: false,
-        starting: false,
-        ready: false,
-      });
+      setIsStopped(false);
+      resetSetupState();
     }
   }, [forceResetup]);
 
   useEffect(() => {
+    if (instance) {
+      setIsStopped(false);
+    }
+  }, [instance]);
+
+  useEffect(() => {
     async function setupContainer() {
-      if (!instance || isSetupComplete || isSetupInProgress) return;
+      if (!instance || !templateData || isSetupComplete || isSetupInProgress) return;
 
       try {
         setIsSetupInProgress(true);
@@ -95,6 +129,8 @@ const terminalRef = useRef<any>(null);
                 starting: false,
                 ready: true,
               }));
+              setIsSetupComplete(true);
+              setIsSetupInProgress(false);
             });
 
             setCurrentStep(4);
@@ -298,8 +334,57 @@ const terminalRef = useRef<any>(null);
     );
   };
 
+  if (isStopped) {
+    return (
+      <div className="h-full w-full flex flex-col gap-3">
+        <div className="flex items-center justify-between rounded-md border bg-muted/40 px-3 py-2">
+          <div className="flex items-center gap-2">
+            <span className="text-sm font-medium">WebContainer stopped</span>
+          </div>
+          <div className="flex items-center gap-2">
+            <Button size="sm" variant="outline" onClick={() => setShowTerminal((value) => !value)}>
+              {showTerminal ? "Hide Terminal" : "Open Terminal"}
+            </Button>
+            <Button size="sm" variant="outline" onClick={handleRestartContainer}>
+              Restart View
+            </Button>
+          </div>
+        </div>
+
+        {showTerminal && (
+          <div className="flex-1 min-h-0 p-4">
+            <TerminalComponent
+              ref={terminalRef}
+              webContainerInstance={instance}
+              theme="dark"
+              className="h-full"
+            />
+          </div>
+        )}
+      </div>
+    );
+  }
+
   return (
     <div className="h-full w-full flex flex-col">
+      <div className="flex items-center justify-between rounded-md border bg-muted/40 px-3 py-2 mb-3">
+        <div className="flex items-center gap-2">
+          <span className="text-sm font-medium">WebContainer Preview</span>
+          {loadingState.ready && <span className="text-xs text-muted-foreground">Ready</span>}
+        </div>
+        <div className="flex items-center gap-2">
+          <Button size="sm" variant="outline" onClick={() => setShowTerminal((value) => !value)}>
+            {showTerminal ? "Hide Terminal" : "Open Terminal"}
+          </Button>
+          <Button size="sm" variant="outline" onClick={handleStopContainer} disabled={!instance}>
+            Stop
+          </Button>
+          <Button size="sm" variant="outline" onClick={handleRestartContainer}>
+            Restart
+          </Button>
+        </div>
+      </div>
+
       {!previewUrl ? (
         <div className="h-full flex flex-col">
           <div className="w-full max-w-md p-6 m-5 rounded-lg bg-white dark:bg-zinc-800 shadow-sm mx-auto">
@@ -329,14 +414,14 @@ const terminalRef = useRef<any>(null);
           </div>
 
           {/* Terminal */}
-          <div className="flex-1 p-4">
+          {showTerminal && <div className="flex-1 p-4">
              <TerminalComponent
               ref={terminalRef}
               webContainerInstance={instance}
               theme="dark"
               className="h-full"
             />
-          </div>
+          </div>}
         </div>
       ) : (
         <div className="h-full flex flex-col">
@@ -347,14 +432,14 @@ const terminalRef = useRef<any>(null);
               title="WebContainer Preview"
             />
           </div>
-          <div className="h-64 border-t">
+          {showTerminal && <div className="h-64 border-t">
             <TerminalComponent
               ref={terminalRef}
               webContainerInstance={instance}
               theme="dark"
               className="h-full"
             />
-          </div>
+          </div>}
         </div>
       )}
     </div>
