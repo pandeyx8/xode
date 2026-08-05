@@ -188,11 +188,12 @@ const MainPlaygroundPage = () => {
       if (!latestTemplateData) return
 
       try {
+        const fileName = fileToSave.fileExtension?.trim()
+          ? `${fileToSave.filename}.${fileToSave.fileExtension.trim()}`
+          : fileToSave.filename;
         const filePath = findFilePath(fileToSave, latestTemplateData);
         if (!filePath) {
-          toast.error(
-            `Could not find path for file: ${fileToSave.filename}.${fileToSave.fileExtension}`
-          );
+          toast.error(`Could not find path for file: ${fileName}`);
           return;
         }
 
@@ -242,14 +243,13 @@ const MainPlaygroundPage = () => {
         );
         setOpenFiles(updatedOpenFiles);
 
-        toast.success(
-          `Saved ${fileToSave.filename}.${fileToSave.fileExtension}`
-        );
+        toast.success(`Saved ${fileName}`);
       } catch (error) {
         console.error("Error saving file:", error);
-        toast.error(
-          `Failed to save ${fileToSave.filename}.${fileToSave.fileExtension}`
-        );
+        const fileName = fileToSave.fileExtension?.trim()
+          ? `${fileToSave.filename}.${fileToSave.fileExtension.trim()}`
+          : fileToSave.filename;
+        toast.error(`Failed to save ${fileName}`);
         throw error;
       }
     },
@@ -467,7 +467,9 @@ const MainPlaygroundPage = () => {
                             <div className="flex items-center gap-2">
                               <FileText className="h-3 w-3" />
                               <span>
-                                {file.filename}.{file.fileExtension}
+                                {file.fileExtension?.trim()
+                                  ? `${file.filename}.${file.fileExtension.trim()}`
+                                  : file.filename}
                               </span>
                               {file.hasUnsavedChanges && (
                                 <span className="h-2 w-2 rounded-full bg-orange-500" />
@@ -530,6 +532,7 @@ const MainPlaygroundPage = () => {
                         <ResizableHandle />
                         <ResizablePanel defaultSize={50}>
                           <WebContainerPreview
+                            playgroundId={id}
                             templateData={templateData}
                             instance={instance}
                             writeFileSync={writeFileSync}

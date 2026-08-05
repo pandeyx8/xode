@@ -11,35 +11,41 @@ interface UseWebContaierReturn {
   restart: () => Promise<void>;
 }
 
+let webcontainerPromise: Promise<WebContainer> | null = null;
+
+async function getWebContainerSingleton(): Promise<WebContainer> {
+  if (!webcontainerPromise) {
+    webcontainerPromise = WebContainer.boot().catch((err) => {
+      webcontainerPromise = null;
+      throw err;
+    });
+  }
+  return webcontainerPromise;
+}
+
 export const useWebContainer = (): UseWebContaierReturn => {
   const [serverUrl, setServerUrl] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
   const [instance, setInstance] = useState<WebContainer | null>(null);
-  const instanceRef = useRef<WebContainer | null>(null);
-  const bootIdRef = useRef(0);
   const mountedRef = useRef(true);
 
   const bootWebContainer = useCallback(async () => {
-    const bootId = ++bootIdRef.current;
-
     try {
       setIsLoading(true);
       setError(null);
 
-      const webcontainerInstance = await WebContainer.boot();
+      const webcontainerInstance = await getWebContainerSingleton();
 
-      if (!mountedRef.current || bootId !== bootIdRef.current) {
-        webcontainerInstance.teardown();
+      if (!mountedRef.current) {
         return;
       }
 
-      instanceRef.current = webcontainerInstance;
       setInstance(webcontainerInstance);
       setIsLoading(false);
     } catch (error) {
       console.error("Failed to initialize WebContainer:", error);
-      if (mountedRef.current && bootId === bootIdRef.current) {
+      if (mountedRef.current) {
         setError(
           error instanceof Error
             ? error.message
@@ -56,11 +62,6 @@ export const useWebContainer = (): UseWebContaierReturn => {
 
     return () => {
       mountedRef.current = false;
-      bootIdRef.current += 1;
-      if (instanceRef.current) {
-        instanceRef.current.teardown();
-        instanceRef.current = null;
-      }
     };
   }, [bootWebContainer]);
 
@@ -90,29 +91,14 @@ export const useWebContainer = (): UseWebContaierReturn => {
   );
 
   const destroy = useCallback(() => {
-    bootIdRef.current += 1;
-
-    if (instanceRef.current) {
-      instanceRef.current.teardown();
-      instanceRef.current = null;
-    }
-
-    setInstance(null);
     setServerUrl(null);
     setError(null);
     setIsLoading(false);
   }, []);
 
   const restart = useCallback(async () => {
-    if (instanceRef.current) {
-      instanceRef.current.teardown();
-      instanceRef.current = null;
-    }
-
-    setInstance(null);
     setServerUrl(null);
     setError(null);
-
     await bootWebContainer();
   }, [bootWebContainer]);
 

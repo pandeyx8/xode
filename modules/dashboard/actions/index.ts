@@ -16,30 +16,36 @@ export const toggleStarMarked = async (
 
   try {
     if (isChecked) {
-      await db.starMark.create({
-        data: {
-          userId: userId!,
-          playgroundId,
-          isMarked: isChecked,
-        },
-      });
-    } else {
-        await db.starMark.delete({
+      await db.starMark.upsert({
         where: {
           userId_playgroundId: {
             userId,
-            playgroundId: playgroundId,
-
+            playgroundId,
           },
+        },
+        update: {
+          isMarked: true,
+        },
+        create: {
+          userId,
+          playgroundId,
+          isMarked: true,
+        },
+      });
+    } else {
+      await db.starMark.deleteMany({
+        where: {
+          userId,
+          playgroundId,
         },
       });
     }
 
-     revalidatePath("/dashboard");
+    revalidatePath("/dashboard");
     return { success: true, isMarked: isChecked };
   } catch (error) {
-       console.error("Error updating problem:", error);
-    return { success: false, error: "Failed to update problem" };
+    console.error("Error updating favorite status:", error);
+    return { success: false, error: "Failed to update favorite status" };
   }
 };
 

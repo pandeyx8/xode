@@ -22,7 +22,7 @@ const AddRepo = () => {
         </Button>
         <div className="flex flex-col">
           <h1 className="text-xl font-bold text-[#e93f3f]">Open Github Repository</h1>
-          <p className="text-sm text-muted-foreground max-w-[220px]">Coming Sooo</p>
+          <p className="text-sm text-muted-foreground max-w-[220px]">Coming Soon</p>
         </div>
       </div>
 

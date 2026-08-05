@@ -40,11 +40,22 @@ export const usePlayground = (id: string): UsePlaygroundReturn => {
       setPlaygroundData(data);
       const rawContent = data?.templateFiles?.[0]?.content;
 
-      if (typeof rawContent === "string") {
-        const parsedContent = JSON.parse(rawContent);
-        setTemplateData(parsedContent);
-        toast.success("playground loaded successfully");
-        return;
+      if (rawContent) {
+        const parsedContent =
+          typeof rawContent === "string"
+            ? JSON.parse(rawContent)
+            : rawContent;
+
+        const isCorruptedHono =
+          data?.template &&
+          data.template !== "HONO" &&
+          parsedContent?.folderName === "hono-nodejs-starter";
+
+        if (!isCorruptedHono) {
+          setTemplateData(parsedContent);
+          toast.success("Playground loaded successfully");
+          return;
+        }
       }
 
       //   load template from api if not in saved content

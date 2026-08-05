@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useState, useEffect } from "react"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 import {
@@ -58,14 +58,21 @@ const lucideIconMap: Record<string, LucideIcon> = {
 
 export function DashboardSidebar({ initialPlaygroundData }: { initialPlaygroundData: PlaygroundData[] }) {
   const pathname = usePathname()
-  const [starredPlaygrounds, setStarredPlaygrounds] = useState(initialPlaygroundData.filter((p) => p.starred))
-  const [recentPlaygrounds, setRecentPlaygrounds] = useState(initialPlaygroundData)
+  const [starredPlaygrounds, setStarredPlaygrounds] = useState(initialPlaygroundData?.filter((p) => p.starred) || [])
+  const [recentPlaygrounds, setRecentPlaygrounds] = useState(initialPlaygroundData || [])
+
+  useEffect(() => {
+    if (initialPlaygroundData) {
+      setStarredPlaygrounds(initialPlaygroundData.filter((p) => p.starred))
+      setRecentPlaygrounds(initialPlaygroundData)
+    }
+  }, [initialPlaygroundData])
 
   return (
     <Sidebar variant="inset" collapsible="icon" className="border-1 border-r">
       <SidebarHeader>
         <div className="flex items-center gap-2 px-4 py-3 justify-center">
-          <Image src={"/logo.svg"} alt="logo" height={60} width={60} />
+          <Image src={"/logo.png"} alt="logo" height={60} width={60} />
         </div>
        
       </SidebarHeader>
@@ -98,9 +105,8 @@ export function DashboardSidebar({ initialPlaygroundData }: { initialPlaygroundD
           </SidebarGroupAction>
           <SidebarGroupContent>
             <SidebarMenu>
-
-              {starredPlaygrounds.length === 0 && recentPlaygrounds.length === 0 ? (
-                <div className="text-center text-muted-foreground py-4 w-full">Create your playground</div>
+              {starredPlaygrounds.length === 0 ? (
+                <div className="px-4 py-2 text-xs text-muted-foreground">No starred playgrounds</div>
               ) : (
                 starredPlaygrounds.map((playground) => {
                   const IconComponent = lucideIconMap[playground.icon] || Code2;

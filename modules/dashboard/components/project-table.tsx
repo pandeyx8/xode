@@ -54,6 +54,8 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 
+import { MarkedToggleButton } from "./marked-toggle";
+
 interface ProjectTableProps {
   projects: Project[];
   onUpdateProject?: (
@@ -62,7 +64,6 @@ interface ProjectTableProps {
   ) => Promise<void>;
   onDeleteProject?: (id: string) => Promise<void>;
   onDuplicateProject?: (id: string) => Promise<void>;
-  
 }
 
 interface EditProjectData {
@@ -75,7 +76,6 @@ export default function ProjectTable({
   onUpdateProject,
   onDeleteProject,
   onDuplicateProject,
-
 }: ProjectTableProps) {
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [editDialogOpen, setEditDialogOpen] = useState(false);
@@ -85,7 +85,6 @@ export default function ProjectTable({
     description: "",
   });
   const [isLoading, setIsLoading] = useState(false);
- 
 
   const handleEditClick = (project: Project) => {
     setSelectedProject(project);
@@ -98,7 +97,6 @@ export default function ProjectTable({
 
   const handleDeleteClick = async (project: Project) => {
     setSelectedProject(project);
-
     setDeleteDialogOpen(true);
   };
 
@@ -117,10 +115,6 @@ export default function ProjectTable({
     } finally {
       setIsLoading(false);
     }
-  };
-
-  const handleMarkasFavorite = async (project: Project) => {
-    //    Write your logic here
   };
 
   const handleDeleteProject = async () => {
@@ -163,7 +157,7 @@ export default function ProjectTable({
 
   return (
     <>
-      <div className="border rounded-lg overflow-hidden">
+      <div className="border rounded-lg overflow-hidden w-full">
         <Table>
           <TableHeader>
             <TableRow>
@@ -175,66 +169,66 @@ export default function ProjectTable({
             </TableRow>
           </TableHeader>
           <TableBody>
-            {projects.map((project) => (
-              <TableRow key={project.id}>
-                <TableCell className="font-medium">
-                  <div className="flex flex-col">
-                    <Link
-                      href={`/playground/${project.id}`}
-                      className="hover:underline"
-                    >
-                      <span className="font-semibold">{project.title}</span>
-                    </Link>
-                    <span className="text-sm text-gray-500 line-clamp-1">
-                      {project.description}
-                    </span>
-                  </div>
-                </TableCell>
-                <TableCell>
-                  <Badge
-                    variant="outline"
-                    className="bg-[#E93F3F15] text-[#E93F3F] border-[#E93F3F]"
-                  >
-                    {project.template}
-                  </Badge>
-                </TableCell>
-                <TableCell>
-                  <span className="text-sm text-gray-500">
-                    {format(new Date(project.createdAt), "MMM dd, yyyy")}
-                  </span>
-                </TableCell>
-                <TableCell>
-                  <div className="flex items-center gap-2">
-                    <div className="w-8 h-8 rounded-full overflow-hidden">
-                      <Image
-                        src={project.user.image || "/placeholder.svg"}
-                        alt={project.user.name || "User"}
-                        width={32}
-                        height={32}
-                        className="object-cover"
-                      />
+            {projects.map((project) => {
+              const isStarred = project.Starmark?.[0]?.isMarked || false;
+              return (
+                <TableRow key={project.id}>
+                  <TableCell className="font-medium">
+                    <div className="flex flex-col">
+                      <Link
+                        href={`/playground/${project.id}`}
+                        className="hover:underline flex items-center gap-1.5"
+                      >
+                        <span className="font-semibold">{project.title}</span>
+                      </Link>
+                      <span className="text-sm text-gray-500 line-clamp-1">
+                        {project.description}
+                      </span>
                     </div>
-                    <span className="text-sm">{project.user.name || "Unknown user"}</span>
-                  </div>
-                </TableCell>
-                <TableCell>
-                  <DropdownMenu>
-                    <DropdownMenuTrigger className="h-8 w-8 inline-flex items-center justify-center rounded-md text-sm font-medium ring-offset-background transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2">
-                      <MoreHorizontal className="h-4 w-4" />
-                      <span className="sr-only">Open menu</span>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end" className="w-48">
-                      <DropdownMenuItem
-                        onClick={() => handleMarkasFavorite(project)}
-                      >
-                        <Download className="h-4 w-4 mr-2" />
-                        Mark as Favorite
-                      </DropdownMenuItem>
-                      <DropdownMenuItem
-                        onClick={() =>
-                          (window.location.href = `/playground/${project.id}`)
-                        }
-                      >
+                  </TableCell>
+                  <TableCell>
+                    <Badge
+                      variant="outline"
+                      className="bg-[#E93F3F15] text-[#E93F3F] border-[#E93F3F]"
+                    >
+                      {project.template}
+                    </Badge>
+                  </TableCell>
+                  <TableCell>
+                    <span className="text-sm text-gray-500">
+                      {format(new Date(project.createdAt), "MMM dd, yyyy")}
+                    </span>
+                  </TableCell>
+                  <TableCell>
+                    <div className="flex items-center gap-2">
+                      <div className="w-8 h-8 rounded-full overflow-hidden">
+                        <Image
+                          src={project.user.image || "/placeholder.svg"}
+                          alt={project.user.name || "User"}
+                          width={32}
+                          height={32}
+                          className="object-cover"
+                        />
+                      </div>
+                      <span className="text-sm">{project.user.name || "Unknown user"}</span>
+                    </div>
+                  </TableCell>
+                  <TableCell>
+                    <DropdownMenu>
+                      <DropdownMenuTrigger className="h-8 w-8 inline-flex items-center justify-center rounded-md text-sm font-medium ring-offset-background transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2">
+                        <MoreHorizontal className="h-4 w-4" />
+                        <span className="sr-only">Open menu</span>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="end" className="w-48">
+                        <MarkedToggleButton
+                          id={project.id}
+                          markedForRevision={isStarred}
+                        />
+                        <DropdownMenuItem
+                          onClick={() =>
+                            (window.location.href = `/playground/${project.id}`)
+                          }
+                        >
                         <Eye className="h-4 w-4 mr-2" />
                         Open Project
                       </DropdownMenuItem>
@@ -274,10 +268,11 @@ export default function ProjectTable({
                         Delete Project
                       </DropdownMenuItem>
                     </DropdownMenuContent>
-                  </DropdownMenu>
-                </TableCell>
-              </TableRow>
-            ))}
+                    </DropdownMenu>
+                  </TableCell>
+                </TableRow>
+              );
+            })}
           </TableBody>
         </Table>
       </div>

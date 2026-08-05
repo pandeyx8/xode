@@ -426,12 +426,10 @@ TerminalComponent = forwardRef<TerminalRef, TerminalProps>(({
       return;
     }
 
-    setIsConnected(false);
-
     if (term.current) {
       void connectToWebContainer();
     }
-  }, [webContainerInstance, connectToWebContainer, isConnected]);
+  }, [webContainerInstance, connectToWebContainer]);
 
   return (
     <div className={cn("flex flex-col h-full bg-background border rounded-lg overflow-hidden", className)}>

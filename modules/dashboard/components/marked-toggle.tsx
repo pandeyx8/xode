@@ -30,21 +30,20 @@ export const MarkedToggleButton = forwardRef<HTMLButtonElement, MarkedToggleButt
 
       try {
         const res = await toggleStarMarked(id, newMarkedState)
-        const {success ,error , isMarked} = res;
-
-    //    if ismarked true then show marked successfully otherwise show start over
-        if (isMarked && !error && success) {
-          toast.success("Added to Favorites successfully")
+        if (res && res.success) {
+          if (res.isMarked) {
+            toast.success("Added to Favorites successfully")
+          } else {
+            toast.success("Removed from Favorites successfully")
+          }
         } else {
-          toast.success("Removed from Favorites successfully")
+          setIsMarked(!newMarkedState)
+          toast.error(res?.error || "Failed to update Favorites")
         }
-
-
-
       } catch (error) {
-        console.error("Failed to toggle mark for revision:", error)
-        setIsMarked(!newMarkedState) // Revert state if the update fails
-        // You might want to add a toast notification here for the user
+        console.error("Failed to toggle favorite:", error)
+        setIsMarked(!newMarkedState)
+        toast.error("Failed to update Favorites")
       }
     }
 

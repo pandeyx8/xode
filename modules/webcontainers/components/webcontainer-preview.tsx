@@ -11,6 +11,7 @@ import { TemplateFolder } from "@/modules/playground/lib/path-to-json";
 import TerminalComponent from "./terminal";
 
 interface WebContainerPreviewProps {
+  playgroundId?: string;
   templateData: TemplateFolder | null;
   serverUrl: string;
   isLoading: boolean;
@@ -22,6 +23,7 @@ interface WebContainerPreviewProps {
   forceResetup?: boolean; // Optional prop to force re-setup
 }
 const WebContainerPreview = ({
+  playgroundId,
   templateData,
   error,
   instance,
@@ -48,7 +50,9 @@ const WebContainerPreview = ({
   const [isSetupComplete, setIsSetupComplete] = useState(false);
   const [isSetupInProgress, setIsSetupInProgress] = useState(false);
 
-const terminalRef = useRef<any>(null);
+  const terminalRef = useRef<any>(null);
+  const startProcessRef = useRef<any>(null);
+  const lastMountedProjectIdRef = useRef<string | null>(null);
 
   const resetSetupState = () => {
     setIsSetupComplete(false);
@@ -65,24 +69,58 @@ const terminalRef = useRef<any>(null);
   };
 
   const handleStopContainer = () => {
-    onStop();
+    if (startProcessRef.current) {
+      try {
+        startProcessRef.current.kill();
+      } catch (e) {}
+      startProcessRef.current = null;
+    }
     setIsStopped(true);
     setShowTerminal(true);
     resetSetupState();
     setSetupError(null);
+    if (terminalRef.current?.writeToTerminal) {
+      terminalRef.current.writeToTerminal(
+        "\r\n🛑 Development server stopped. Interactive terminal remains active.\r\n"
+      );
+    }
   };
 
   const handleRestartContainer = async () => {
+    if (startProcessRef.current) {
+      try {
+        startProcessRef.current.kill();
+      } catch (e) {}
+      startProcessRef.current = null;
+    }
     setIsStopped(false);
     setSetupError(null);
     setShowTerminal(true);
     resetSetupState();
-    await onRestart();
   };
 
-  // Reset setup state when forceResetup changes
+  // Reset setup state when playgroundId changes (navigated to a different project)
+  useEffect(() => {
+    if (playgroundId && lastMountedProjectIdRef.current && lastMountedProjectIdRef.current !== playgroundId) {
+      if (startProcessRef.current) {
+        try {
+          startProcessRef.current.kill();
+        } catch (e) {}
+        startProcessRef.current = null;
+      }
+      setIsStopped(false);
+      resetSetupState();
+    }
+  }, [playgroundId]);
+
   useEffect(() => {
     if (forceResetup) {
+      if (startProcessRef.current) {
+        try {
+          startProcessRef.current.kill();
+        } catch (e) {}
+        startProcessRef.current = null;
+      }
       setIsStopped(false);
       resetSetupState();
     }
@@ -94,6 +132,29 @@ const terminalRef = useRef<any>(null);
     }
   }, [instance]);
 
+  // Persistent server-ready listener
+  useEffect(() => {
+    if (!instance) return;
+
+    const unsubscribe = instance.on("server-ready", (port: number, url: string) => {
+      if (terminalRef.current?.writeToTerminal) {
+        terminalRef.current.writeToTerminal(`🌐 Server ready at ${url}\r\n`);
+      }
+      setPreviewUrl(url);
+      setLoadingState((prev) => ({
+        ...prev,
+        starting: false,
+        ready: true,
+      }));
+      setIsSetupComplete(true);
+      setIsSetupInProgress(false);
+    });
+
+    return () => {
+      unsubscribe();
+    };
+  }, [instance]);
+
   useEffect(() => {
     async function setupContainer() {
       if (!instance || !templateData || isSetupComplete || isSetupInProgress) return;
@@ -102,48 +163,19 @@ const terminalRef = useRef<any>(null);
         setIsSetupInProgress(true);
         setSetupError(null);
 
-        try {
-          const packageJsonExists = await instance.fs.readFile(
-            "package.json",
-            "utf8"
-          );
+        // Kill any previously running start process
+        if (startProcessRef.current) {
+          try {
+            startProcessRef.current.kill();
+          } catch (e) {}
+          startProcessRef.current = null;
+        }
 
-          if (packageJsonExists) {
-             // Files are already mounted, just reconnect to existing server
-            if (terminalRef.current?.writeToTerminal) {
-              terminalRef.current.writeToTerminal(
-                "🔄 Reconnecting to existing WebContainer session...\r\n"
-              );
-            }
-
-            instance.on("server-ready", (port: number, url: string) => {
-
-               if (terminalRef.current?.writeToTerminal) {
-                terminalRef.current.writeToTerminal(
-                  `🌐 Reconnected to server at ${url}\r\n`
-                );
-              }
-              setPreviewUrl(url);
-              setLoadingState((prev) => ({
-                ...prev,
-                starting: false,
-                ready: true,
-              }));
-              setIsSetupComplete(true);
-              setIsSetupInProgress(false);
-            });
-
-            setCurrentStep(4);
-            setLoadingState((prev) => ({ ...prev, starting: true }));
-            return;
-          }
-        } catch (error) {}
-
-        // transform data
+        // Transform template data
         setLoadingState((prev) => ({ ...prev, transforming: true }));
         setCurrentStep(1);
        
-         if (terminalRef.current?.writeToTerminal) {
+        if (terminalRef.current?.writeToTerminal) {
           terminalRef.current.writeToTerminal(
             "🔄 Transforming template data...\r\n"
           );
@@ -157,16 +189,16 @@ const terminalRef = useRef<any>(null);
         }));
         setCurrentStep(2);
 
-        // Mount Files
-
+        // Mount Files to WebContainer
         if (terminalRef.current?.writeToTerminal) {
           terminalRef.current.writeToTerminal(
             "📁 Mounting files to WebContainer...\r\n"
           );
         }
         await instance.mount(files);
+        lastMountedProjectIdRef.current = playgroundId || "default";
 
-         if (terminalRef.current?.writeToTerminal) {
+        if (terminalRef.current?.writeToTerminal) {
           terminalRef.current.writeToTerminal(
             "✅ Files mounted successfully\r\n"
           );
@@ -179,7 +211,6 @@ const terminalRef = useRef<any>(null);
         setCurrentStep(3);
 
         // Install dependencies
-
         if (terminalRef.current?.writeToTerminal) {
           terminalRef.current.writeToTerminal(
             "📦 Installing dependencies...\r\n"
@@ -217,31 +248,32 @@ const terminalRef = useRef<any>(null);
         }));
         setCurrentStep(4);
 
-        // Start The Server
+        // Detect script in package.json
+        let startScript = "dev";
+        try {
+          const pkgJsonStr = await instance.fs.readFile("package.json", "utf8");
+          const pkgJson = JSON.parse(pkgJsonStr);
+          const scripts = pkgJson.scripts || {};
+          if (scripts.dev) {
+            startScript = "dev";
+          } else if (scripts.start) {
+            startScript = "start";
+          } else if (scripts.serve) {
+            startScript = "serve";
+          } else if (Object.keys(scripts).length > 0) {
+            startScript = Object.keys(scripts)[0];
+          }
+        } catch (e) {}
 
+        // Start The Server
         if (terminalRef.current?.writeToTerminal) {
           terminalRef.current.writeToTerminal(
-            "🚀 Starting development server...\r\n"
+            `🚀 Starting development server (npm run ${startScript})...\r\n`
           );
         }
 
-        const startProcess = await instance.spawn("npm", ["run", "start"]);
-
-        instance.on("server-ready", (port: number, url: string) => {
-           if (terminalRef.current?.writeToTerminal) {
-            terminalRef.current.writeToTerminal(
-              `🌐 Server ready at ${url}\r\n`
-            );
-          }
-          setPreviewUrl(url);
-          setLoadingState((prev) => ({
-            ...prev,
-            starting: false,
-            ready: true,
-          }));
-          setIsSetupComplete(true);
-          setIsSetupInProgress(false);
-        });
+        const startProcess = await instance.spawn("npm", ["run", startScript]);
+        startProcessRef.current = startProcess;
 
         // Handle start process output stream to terminal
         startProcess.output.pipeTo(
@@ -272,7 +304,7 @@ const terminalRef = useRef<any>(null);
     }
 
     setupContainer();
-  }, [instance, templateData, isSetupComplete, isSetupInProgress]);
+  }, [instance, isSetupComplete, isSetupInProgress, playgroundId]);
 
   useEffect(() => {
     return () => {};
@@ -430,6 +462,7 @@ const terminalRef = useRef<any>(null);
               src={previewUrl}
               className="w-full h-full border-none"
               title="WebContainer Preview"
+              allow="cross-origin-isolated"
             />
           </div>
           {showTerminal && <div className="h-64 border-t">

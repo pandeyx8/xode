@@ -258,7 +258,9 @@ function TemplateNode({
 
   if (!isFolder) {
     const file = item as TemplateFile;
-    const fileName = `${file.filename}.${file.fileExtension}`;
+    const fileName = file.fileExtension?.trim()
+      ? `${file.filename}.${file.fileExtension.trim()}`
+      : file.filename;
 
     const isSelected =
       selectedFile &&
