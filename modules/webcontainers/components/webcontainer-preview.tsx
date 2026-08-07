@@ -18,10 +18,9 @@ interface WebContainerPreviewProps {
   error: string | null;
   instance: WebContainer | null;
   writeFileSync: (path: string, content: string) => Promise<void>;
-  onStop: () => void;
-  onRestart: () => Promise<void>;
-  forceResetup?: boolean; // Optional prop to force re-setup
+  forceResetup?: boolean;
 }
+
 const WebContainerPreview = ({
   playgroundId,
   templateData,
@@ -30,13 +29,10 @@ const WebContainerPreview = ({
   isLoading,
   serverUrl,
   writeFileSync,
-  onStop,
-  onRestart,
   forceResetup = false,
 }: WebContainerPreviewProps) => {
   const [previewUrl, setPreviewUrl] = useState<string>("");
   const [showTerminal, setShowTerminal] = useState(true);
-  const [isStopped, setIsStopped] = useState(false);
   const [loadingState, setLoadingState] = useState({
     transforming: false,
     mounting: false,
@@ -49,6 +45,7 @@ const WebContainerPreview = ({
   const [setupError, setSetupError] = useState<string | null>(null);
   const [isSetupComplete, setIsSetupComplete] = useState(false);
   const [isSetupInProgress, setIsSetupInProgress] = useState(false);
+  const [isServerRunning, setIsServerRunning] = useState(false);
 
   const terminalRef = useRef<any>(null);
   const startProcessRef = useRef<any>(null);
@@ -59,6 +56,7 @@ const WebContainerPreview = ({
     setIsSetupInProgress(false);
     setPreviewUrl("");
     setCurrentStep(0);
+    setIsServerRunning(false);
     setLoadingState({
       transforming: false,
       mounting: false,
@@ -68,35 +66,43 @@ const WebContainerPreview = ({
     });
   };
 
-  const handleStopContainer = () => {
+  // Stop: kills the dev server, clears preview, terminal stays alive
+  const handleStopServer = () => {
     if (startProcessRef.current) {
       try {
         startProcessRef.current.kill();
       } catch (e) {}
       startProcessRef.current = null;
     }
-    setIsStopped(true);
-    setShowTerminal(true);
-    resetSetupState();
-    setSetupError(null);
+    setPreviewUrl("");
+    setIsServerRunning(false);
+    setLoadingState((prev) => ({
+      ...prev,
+      starting: false,
+      ready: false,
+    }));
     if (terminalRef.current?.writeToTerminal) {
       terminalRef.current.writeToTerminal(
-        "\r\n🛑 Development server stopped. Interactive terminal remains active.\r\n"
+        "\r\n🛑 Development server stopped. Terminal remains active.\r\n"
       );
     }
   };
 
-  const handleRestartContainer = async () => {
+  // Restart: kills dev server, resets setup so setupContainer effect re-runs
+  const handleRestartServer = () => {
     if (startProcessRef.current) {
       try {
         startProcessRef.current.kill();
       } catch (e) {}
       startProcessRef.current = null;
     }
-    setIsStopped(false);
     setSetupError(null);
-    setShowTerminal(true);
     resetSetupState();
+    if (terminalRef.current?.writeToTerminal) {
+      terminalRef.current.writeToTerminal(
+        "\r\n🔄 Restarting development server...\r\n"
+      );
+    }
   };
 
   // Reset setup state when playgroundId changes (navigated to a different project)
@@ -108,7 +114,6 @@ const WebContainerPreview = ({
         } catch (e) {}
         startProcessRef.current = null;
       }
-      setIsStopped(false);
       resetSetupState();
     }
   }, [playgroundId]);
@@ -121,16 +126,9 @@ const WebContainerPreview = ({
         } catch (e) {}
         startProcessRef.current = null;
       }
-      setIsStopped(false);
       resetSetupState();
     }
   }, [forceResetup]);
-
-  useEffect(() => {
-    if (instance) {
-      setIsStopped(false);
-    }
-  }, [instance]);
 
   // Persistent server-ready listener
   useEffect(() => {
@@ -141,6 +139,7 @@ const WebContainerPreview = ({
         terminalRef.current.writeToTerminal(`🌐 Server ready at ${url}\r\n`);
       }
       setPreviewUrl(url);
+      setIsServerRunning(true);
       setLoadingState((prev) => ({
         ...prev,
         starting: false,
@@ -155,6 +154,7 @@ const WebContainerPreview = ({
     };
   }, [instance]);
 
+  // Main setup effect
   useEffect(() => {
     async function setupContainer() {
       if (!instance || !templateData || isSetupComplete || isSetupInProgress) return;
@@ -174,7 +174,7 @@ const WebContainerPreview = ({
         // Transform template data
         setLoadingState((prev) => ({ ...prev, transforming: true }));
         setCurrentStep(1);
-       
+
         if (terminalRef.current?.writeToTerminal) {
           terminalRef.current.writeToTerminal(
             "🔄 Transforming template data...\r\n"
@@ -285,6 +285,14 @@ const WebContainerPreview = ({
             },
           })
         );
+
+        // Monitor the start process exit
+        startProcess.exit.then((exitCode: number) => {
+          if (startProcessRef.current === startProcess) {
+            startProcessRef.current = null;
+            setIsServerRunning(false);
+          }
+        });
       } catch (err) {
         console.error("Error setting up container:", err);
         const errorMessage = err instanceof Error ? err.message : String(err);
@@ -304,11 +312,7 @@ const WebContainerPreview = ({
     }
 
     setupContainer();
-  }, [instance, isSetupComplete, isSetupInProgress, playgroundId]);
-
-  useEffect(() => {
-    return () => {};
-  }, []);
+  }, [instance, templateData, isSetupComplete, isSetupInProgress, playgroundId]);
 
   if (isLoading) {
     return (
@@ -337,6 +341,7 @@ const WebContainerPreview = ({
       </div>
     );
   }
+
   const getStepIcon = (stepIndex: number) => {
     if (stepIndex < currentStep) {
       return <CheckCircle className="h-5 w-5 text-green-500" />;
@@ -366,98 +371,77 @@ const WebContainerPreview = ({
     );
   };
 
-  if (isStopped) {
-    return (
-      <div className="h-full w-full flex flex-col gap-3">
-        <div className="flex items-center justify-between rounded-md border bg-muted/40 px-3 py-2">
-          <div className="flex items-center gap-2">
-            <span className="text-sm font-medium">WebContainer stopped</span>
-          </div>
-          <div className="flex items-center gap-2">
-            <Button size="sm" variant="outline" onClick={() => setShowTerminal((value) => !value)}>
-              {showTerminal ? "Hide Terminal" : "Open Terminal"}
-            </Button>
-            <Button size="sm" variant="outline" onClick={handleRestartContainer}>
-              Restart View
-            </Button>
-          </div>
-        </div>
-
-        {showTerminal && (
-          <div className="flex-1 min-h-0 p-4">
-            <TerminalComponent
-              ref={terminalRef}
-              webContainerInstance={instance}
-              theme="dark"
-              className="h-full"
-            />
-          </div>
-        )}
-      </div>
-    );
-  }
-
   return (
-    <div className="h-full w-full flex flex-col">
-      <div className="flex items-center justify-between rounded-md border bg-muted/40 px-3 py-2 mb-3">
+    <div className="h-full w-full flex flex-col relative">
+      {/* Toolbar */}
+      <div className="flex items-center justify-between rounded-md border bg-muted/40 px-3 py-2 mb-3 shrink-0">
         <div className="flex items-center gap-2">
           <span className="text-sm font-medium">WebContainer Preview</span>
           {loadingState.ready && <span className="text-xs text-muted-foreground">Ready</span>}
+          {!loadingState.ready && isSetupInProgress && (
+            <span className="text-xs text-muted-foreground">Setting up...</span>
+          )}
         </div>
         <div className="flex items-center gap-2">
-          <Button size="sm" variant="outline" onClick={() => setShowTerminal((value) => !value)}>
-            {showTerminal ? "Hide Terminal" : "Open Terminal"}
+          <Button size="sm" variant="outline" onClick={() => setShowTerminal((v) => !v)}>
+            {showTerminal ? "Hide Terminal" : "Show Terminal"}
           </Button>
-          <Button size="sm" variant="outline" onClick={handleStopContainer} disabled={!instance}>
-            Stop
-          </Button>
-          <Button size="sm" variant="outline" onClick={handleRestartContainer}>
-            Restart
-          </Button>
+          {isServerRunning ? (
+            <Button size="sm" variant="outline" onClick={handleStopServer}>
+              Stop
+            </Button>
+          ) : (
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={handleRestartServer}
+              disabled={!instance || isSetupInProgress}
+            >
+              {isSetupInProgress ? "Starting..." : "Start"}
+            </Button>
+          )}
+          {isServerRunning && (
+            <Button size="sm" variant="outline" onClick={handleRestartServer}>
+              Restart
+            </Button>
+          )}
         </div>
       </div>
 
-      {!previewUrl ? (
-        <div className="h-full flex flex-col">
-          <div className="w-full max-w-md p-6 m-5 rounded-lg bg-white dark:bg-zinc-800 shadow-sm mx-auto">
-            <Progress
-              value={(currentStep / totalSteps) * 100}
-              className="h-2 mb-6"
-            />
-
-            <div className="space-y-4 mb-6">
-              <div className="flex items-center gap-3">
-                {getStepIcon(1)}
-                {getStepText(1, "Transforming template data")}
+      {/* Preview content area */}
+      <div className={`${showTerminal ? "flex-1 min-h-0" : "h-full"} flex flex-col`}>
+        {!previewUrl ? (
+          <>
+            {/* Loading steps — only show when setup is in progress */}
+            {isSetupInProgress && (
+              <div className="w-full max-w-md p-6 m-5 rounded-lg bg-white dark:bg-zinc-800 shadow-sm mx-auto shrink-0">
+                <Progress
+                  value={(currentStep / totalSteps) * 100}
+                  className="h-2 mb-6"
+                />
+                <div className="space-y-4 mb-6">
+                  <div className="flex items-center gap-3">
+                    {getStepIcon(1)}
+                    {getStepText(1, "Transforming template data")}
+                  </div>
+                  <div className="flex items-center gap-3">
+                    {getStepIcon(2)}
+                    {getStepText(2, "Mounting files")}
+                  </div>
+                  <div className="flex items-center gap-3">
+                    {getStepIcon(3)}
+                    {getStepText(3, "Installing dependencies")}
+                  </div>
+                  <div className="flex items-center gap-3">
+                    {getStepIcon(4)}
+                    {getStepText(4, "Starting development server")}
+                  </div>
+                </div>
               </div>
-              <div className="flex items-center gap-3">
-                {getStepIcon(2)}
-                {getStepText(2, "Mounting files")}
-              </div>
-              <div className="flex items-center gap-3">
-                {getStepIcon(3)}
-                {getStepText(3, "Installing dependencies")}
-              </div>
-              <div className="flex items-center gap-3">
-                {getStepIcon(4)}
-                {getStepText(4, "Starting development server")}
-              </div>
-            </div>
-          </div>
-
-          {/* Terminal */}
-          {showTerminal && <div className="flex-1 p-4">
-             <TerminalComponent
-              ref={terminalRef}
-              webContainerInstance={instance}
-              theme="dark"
-              className="h-full"
-            />
-          </div>}
-        </div>
-      ) : (
-        <div className="h-full flex flex-col">
-          <div className="flex-1">
+            )}
+          </>
+        ) : (
+          <div className="flex-1 min-h-0">
             <iframe
               src={previewUrl}
               className="w-full h-full border-none"
@@ -465,16 +449,21 @@ const WebContainerPreview = ({
               allow="cross-origin-isolated"
             />
           </div>
-          {showTerminal && <div className="h-64 border-t">
-            <TerminalComponent
-              ref={terminalRef}
-              webContainerInstance={instance}
-              theme="dark"
-              className="h-full"
-            />
-          </div>}
-        </div>
-      )}
+        )}
+      </div>
+
+      {/* Single terminal instance — always mounted, toggled via CSS */}
+      <div
+        className={`${previewUrl ? "h-64" : "flex-1"} border-t p-2`}
+        style={showTerminal ? {} : { position: "absolute", width: 1, height: 1, overflow: "hidden", opacity: 0, pointerEvents: "none" }}
+      >
+        <TerminalComponent
+          ref={terminalRef}
+          webContainerInstance={instance}
+          theme="dark"
+          className="h-full"
+        />
+      </div>
     </div>
   );
 };

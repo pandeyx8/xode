@@ -38,7 +38,8 @@ Xode is a browser-based development environment that combines **WebContainers**,
 * AI-powered inline code completion using Ollama
 * AI chat for debugging, refactoring, and code explanation
 * In-browser application runtime via WebContainers
-* Integrated terminal powered by xterm.js
+* Persistent interactive terminal powered by xterm.js and WebContainer's jsh shell
+* Non-destructive dev server lifecycle (Stop / Start / Restart without losing terminal state)
 
 ---
 
@@ -53,7 +54,7 @@ Xode is a browser-based development environment that combines **WebContainers**,
 | Editor         | Monaco Editor           |
 | Runtime        | WebContainers           |
 | AI             | Ollama                  |
-| Terminal       | xterm.js                |
+| Terminal       | xterm.js + jsh shell    |
 | Database       | MongoDB                 |
 
 ---
@@ -121,6 +122,26 @@ Open **http://localhost:3000**
 | `Ctrl + Space` | Trigger AI completion |
 | `Double Enter` | Trigger AI completion |
 | `Tab`          | Accept AI suggestion  |
+
+---
+
+## WebContainer & Terminal
+
+The integrated terminal runs a **persistent jsh shell** session inside the WebContainer. All commands execute in a real shell environment with:
+
+* Persistent working directory across commands
+* Environment variables carried between commands
+* Proper job control (Ctrl+C kills the running process, not the shell)
+* Tab completion and history handled natively by the shell
+
+### Container Controls
+
+| Button           | Behavior                                                                 |
+| ---------------- | ------------------------------------------------------------------------ |
+| **Hide Terminal** | Hides the terminal panel from view. The shell session stays alive and all output is preserved. Clicking "Show Terminal" restores it. |
+| **Stop**          | Kills the running dev server. The preview clears but the terminal remains fully interactive — you can run commands manually. |
+| **Start**         | Re-runs the full setup (mount files → install dependencies → start dev server). Only shown when the server is not running. |
+| **Restart**       | Kills the current dev server and re-runs the full setup from scratch. Only shown when the server is running. |
 
 ---
 

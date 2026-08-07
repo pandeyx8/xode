@@ -536,8 +536,6 @@ const MainPlaygroundPage = () => {
                             templateData={templateData}
                             instance={instance}
                             writeFileSync={writeFileSync}
-                            onStop={destroy}
-                            onRestart={restart}
                             isLoading={containerLoading}
                             error={containerError}
                             serverUrl={serverUrl!}
