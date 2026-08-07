@@ -273,19 +273,12 @@ export const AIChatSidePanel: React.FC<AIChatSidePanelProps> = ({
   return (
     <TooltipProvider>
       <>
-        {/* Backdrop */}
-        <div
-          className={cn(
-            "fixed inset-0 bg-black/50 backdrop-blur-sm z-40 transition-opacity duration-300",
-            isOpen ? "opacity-100" : "opacity-0 pointer-events-none"
-          )}
-          onClick={onClose}
-        />
+
 
         {/* Side Panel */}
         <div
           className={cn(
-            "fixed right-0 top-0 h-full w-full max-w-6xl bg-zinc-950 border-l border-zinc-800 z-50 flex flex-col transition-transform duration-300 ease-out shadow-2xl",
+            "fixed right-0 top-0 h-full w-[400px] bg-zinc-950 border-l border-zinc-800 z-50 flex flex-col transition-transform duration-300 ease-out shadow-2xl",
             isOpen ? "translate-x-0" : "translate-x-full"
           )}
         >
@@ -293,8 +286,8 @@ export const AIChatSidePanel: React.FC<AIChatSidePanelProps> = ({
           <div className="shrink-0 border-b border-zinc-800 bg-zinc-900/80 backdrop-blur-sm">
             <div className="flex items-center justify-between p-6">
               <div className="flex items-center gap-3">
-                <div className="relative w-10 h-10 border rounded-full flex flex-col justify-center items-center">
-                  <Image src={"/logo.png"} alt="Logo" width={28} height={28} />
+                <div className="relative w-14 h-14 bg-zinc-900 border border-zinc-800 rounded-lg flex justify-center items-center shadow-sm overflow-hidden">
+                  <Image src={"/logo.png"} alt="Logo" width={48} height={48} className="w-full h-full object-contain scale-110" priority />
                 </div>
                 <div>
                   <h2 className="text-lg font-semibold text-zinc-100">
@@ -352,95 +345,35 @@ export const AIChatSidePanel: React.FC<AIChatSidePanelProps> = ({
               </div>
             </div>
 
-            {/* Enhanced Controls */}
-            <Tabs
-              value={chatMode}
-              onValueChange={(value) => setChatMode(value as any)}
-              className="px-6"
-            >
-              <div className="flex items-center justify-between mb-4">
-                <TabsList className="grid w-full grid-cols-4 max-w-md">
-                  <TabsTrigger value="chat" className="flex items-center gap-1">
-                    <MessageSquare className="h-3 w-3" />
-                    Chat
-                  </TabsTrigger>
-                  <TabsTrigger
-                    value="review"
-                    className="flex items-center gap-1"
+            {/* Controls */}
+            <div className="px-6 pb-4 border-b border-zinc-800">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2 text-xs text-zinc-400">
+                  <span className="text-zinc-500">Model:</span>
+                  <select
+                    value={model}
+                    onChange={(e) => setModel(e.target.value)}
+                    className="bg-zinc-900/60 border border-zinc-800 rounded px-2 py-1 text-zinc-200 focus:outline-none"
                   >
-                    <Code className="h-3 w-3" />
-                    Review
-                  </TabsTrigger>
-                  <TabsTrigger value="fix" className="flex items-center gap-1">
-                    <RefreshCw className="h-3 w-3" />
-                    Fix
-                  </TabsTrigger>
-                  <TabsTrigger
-                    value="optimize"
-                    className="flex items-center gap-1"
-                  >
-                    <Zap className="h-3 w-3" />
-                    Optimize
-                  </TabsTrigger>
-                </TabsList>
-
+                    <option value="gpt-6">gpt-6</option>
+                    <option value="codellama">codellama</option>
+                    <option value="llama2">llama2</option>
+                  </select>
+                </div>
+                
                 <div className="flex items-center gap-2">
-                  <div className="hidden sm:flex items-center gap-2 text-xs text-zinc-400">
-                    <span className="text-zinc-500">Model:</span>
-                    <select
-                      value={model}
-                      onChange={(e) => setModel(e.target.value)}
-                      className="bg-zinc-900/60 border border-zinc-800 rounded px-2 py-1 text-zinc-200 focus:outline-none"
-                    >
-                      <option value="gpt-6">gpt-6</option>
-                      <option value="codellama">codellama</option>
-                      <option value="llama2">llama2</option>
-                    </select>
-                  </div>
                   <div className="relative">
                     <Search className="absolute left-2 top-1/2 transform -translate-y-1/2 h-3 w-3 text-zinc-500" />
                     <Input
-                      placeholder="Search messages..."
+                      placeholder="Search..."
                       value={searchTerm}
                       onChange={(e) => setSearchTerm(e.target.value)}
-                      className="pl-7 h-8 w-40 bg-zinc-800/50 border-zinc-700/50"
+                      className="pl-7 h-8 w-32 text-xs bg-zinc-800/50 border-zinc-700/50"
                     />
                   </div>
-
-                  <DropdownMenu>
-                    <DropdownMenuTrigger render=
-                      {<Button variant="ghost" size="sm" className="h-8 w-8 p-0">
-                        <Filter className="h-3 w-3" />
-                      </Button>}
-                    >
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end">
-                      <DropdownMenuItem onClick={() => setFilterType("all")}>
-                        All Messages
-                      </DropdownMenuItem>
-                      <DropdownMenuItem onClick={() => setFilterType("chat")}>
-                        Chat Only
-                      </DropdownMenuItem>
-                      <DropdownMenuItem
-                        onClick={() => setFilterType("code_review")}
-                      >
-                        Code Reviews
-                      </DropdownMenuItem>
-                      <DropdownMenuItem
-                        onClick={() => setFilterType("error_fix")}
-                      >
-                        Error Fixes
-                      </DropdownMenuItem>
-                      <DropdownMenuItem
-                        onClick={() => setFilterType("optimization")}
-                      >
-                        Optimizations
-                      </DropdownMenuItem>
-                    </DropdownMenuContent>
-                  </DropdownMenu>
                 </div>
               </div>
-            </Tabs>
+            </div>
           </div>
 
           {/* Messages Container */}

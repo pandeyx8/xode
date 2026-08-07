@@ -71,8 +71,8 @@ export function DashboardSidebar({ initialPlaygroundData }: { initialPlaygroundD
   return (
     <Sidebar variant="inset" collapsible="icon" className="border-1 border-r">
       <SidebarHeader>
-        <div className="flex items-center gap-2 px-4 py-3 justify-center">
-          <Image src={"/logo.png"} alt="logo" height={60} width={60} />
+        <div className="flex items-center justify-center px-4 py-6 w-full">
+          <Image src={"/logo.png"} alt="logo" height={80} width={80} className="h-20 w-auto object-contain" priority />
         </div>
        
       </SidebarHeader>

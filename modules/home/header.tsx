@@ -39,6 +39,8 @@ export function Header() {
                       alt="Logo"
                       height={60}
                       width={60}
+                      className="h-12 w-auto object-contain"
+                      priority
                     />
 
                     <span className="hidden sm:block font-extrabold text-lg">
